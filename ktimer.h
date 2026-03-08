@@ -1,0 +1,21 @@
+/* ktimer.h */
+#ifndef KTIMER_H
+#define KTIMER_H
+
+#include <linux/ktime.h> // defines ktime_t specifically (the timestamp type)		 
+#include <linux/types.h> // gives you u8, u16, ktime_t etc. (kernel type aliases)
+ 
+#define MODBUS_MAX_FRAME 256
+
+
+struct ktimer_record
+{
+	ktime_t timestamp_ns; // timestamp of the packet
+	u8 data[MODBUS_MAX_FRAME]; // modbus packet
+	u16 len; // length of the packet
+	
+};
+
+
+#endif
+
