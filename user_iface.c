@@ -84,6 +84,11 @@ free_device:
 /*Module exit function*/
 static void __exit ktimer_exit(void)
 {
+    device_destroy(ktimer_class,dev_num);
+    class_destroy(ktimer_class);
+    cdev_del(&cdev);
+    unregister_chrdev_region(dev_num,1);
+    
     pr_info("ktimer module unloaded\n");
 }
 
