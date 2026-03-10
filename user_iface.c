@@ -14,9 +14,43 @@ MODULE_DESCRIPTION("ktimer module");
 
 static dev_t dev_num; /*stores major and minor number*/
 static struct cdev ktimer_cdev; /*character device structure*/
-static struct file_operations *fops; /*file operations structure*/
 static struct class *ktimer_class; /*class structure*/
 static struct device *ktimer_device; /*device structure*/
+
+/*-------------------------------------------------------------*/
+/*Interacting with /device/ktimer */
+/*-------------------------------------------------------------*/
+
+/*Opening device file*/
+static int ktimer_open(struct inode *inode, struct file *file)
+{
+    pr_info("ktimer_open\n");
+    return 0;
+}
+
+/*Closing device file*/
+static int ktimer_release(struct inode *inode, struct file *file)
+{
+    pr_info("ktimer_release\n");
+    return 0;
+}
+
+/*Reading from device file*/
+static ssize_t ktimer_read(struct file *file, char __user *buf, size_t count, loff_t *ppos)
+{
+    pr_info("ktimer_read\n");
+    return -ENOSYS;
+}
+
+/* Defining and initializing the fops file operation structure*/
+static struct file_operations ktimer_fops =
+{
+    .owner = THIS_MODULE,
+    .open = ktimer_open,
+    .read = ktimer_read,
+    .release = ktimer_release,
+};
+/*-------------------------------------------------------------*/
 
 /*Module init function*/
 static int __init ktimer_init(void)
@@ -31,7 +65,7 @@ static int __init ktimer_init(void)
     pr_info("Major:%d, Minor:%d",MAJOR(dev_num),MINOR(dev_num));
 
     /*Initialize cdev structure*/
-    cdev_init(&ktimer_cdev,fops);
+    cdev_init(&ktimer_cdev,&ktimer_fops);
     ktimer_cdev.owner = THIS_MODULE;
 
     /*Add cdev to the system*/
