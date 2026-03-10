@@ -1,5 +1,8 @@
 // user_iface.c
 #include <linux/module.h>
+#include <linux/fs.h>      /* alloc_chrdev_region */
+#include <linux/cdev.h>    /* struct cdev, cdev_init, cdev_add */
+#include <linux/device.h>  /* class_create, device_create */
 
 #define MODULE_NAME "ktimer"
 #define CLASS_NAME "ktimer_class" 
@@ -9,11 +12,11 @@ MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Tarun");
 MODULE_DESCRIPTION("ktimer module");
 
-dev_t dev_num; /*stores major and minor number*/
-struct cdev cdev; /*character device structure*/
-struct file_operations *fops; /*file operations structure*/
-struct class *ktimer_class; /*class structure*/
-struct device *ktimer_device; /*device structure*/
+static dev_t dev_num; /*stores major and minor number*/
+static struct cdev ktimer_cdev; /*character device structure*/
+static struct file_operations *fops; /*file operations structure*/
+static struct class *ktimer_class; /*class structure*/
+static struct device *ktimer_device; /*device structure*/
 
 /*Module init function*/
 static int __init ktimer_init(void)
@@ -28,16 +31,11 @@ static int __init ktimer_init(void)
     pr_info("Major:%d, Minor:%d",MAJOR(dev_num),MINOR(dev_num));
 
     /*Initialize cdev structure*/
-    ret = cdev_init(&cdev,fops);
-    if(ret)
-    {
-        pr_err("Failed to initialize cdev\n");
-        goto free_dev_num;
-    }
-    cdev.owner = THIS_MODULE;
+    cdev_init(&ktimer_cdev,fops);
+    ktimer_cdev.owner = THIS_MODULE;
 
     /*Add cdev to the system*/
-    ret = cdev_add(&cdev,dev_num,1);
+    ret = cdev_add(&ktimer_cdev,dev_num,1);
     if(ret)
     {
         pr_err("Failed to add cdev\n");
@@ -69,16 +67,13 @@ free_dev_num:
     return ret;
 
 free_cdev:
-    cdev_del(&cdev);
+    cdev_del(&ktimer_cdev);
     goto free_dev_num;
 
 free_class:
     class_destroy(ktimer_class);
     goto free_cdev;
 
-free_device:
-    device_destroy(ktimer_class,dev_num);
-    goto free_class;
 }
 
 /*Module exit function*/
@@ -86,7 +81,7 @@ static void __exit ktimer_exit(void)
 {
     device_destroy(ktimer_class,dev_num);
     class_destroy(ktimer_class);
-    cdev_del(&cdev);
+    cdev_del(&ktimer_cdev);
     unregister_chrdev_region(dev_num,1);
     
     pr_info("ktimer module unloaded\n");
