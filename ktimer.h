@@ -16,6 +16,12 @@ struct ktimer_record
 	
 };
 
+/*Made to register the ldisc*/
+int ktimer_timestamp_init(void);
+
+/*Made to unregister the ldisc*/
+void ktimer_timestamp_exit(void);
+
 
 #endif
 

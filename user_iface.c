@@ -93,6 +93,14 @@ static int __init ktimer_init(void)
         goto free_class;
     }
 
+    /*Register ldisc*/
+    ret = ktimer_timestamp_init();
+    if(ret)
+    {
+        pr_err("Failed to register ldisc\n");
+        goto free_device;
+    }
+
     pr_info("ktimer module loaded\n");
     return 0;
 
@@ -108,11 +116,18 @@ free_class:
     class_destroy(ktimer_class);
     goto free_cdev;
 
+free_device:
+    device_destroy(ktimer_class, dev_num);
+    goto free_class;
+
 }
 
 /*Module exit function*/
 static void __exit ktimer_exit(void)
 {
+    /*Unregister ldisc*/
+    ktimer_timestamp_exit();
+
     device_destroy(ktimer_class,dev_num);
     class_destroy(ktimer_class);
     cdev_del(&ktimer_cdev);
