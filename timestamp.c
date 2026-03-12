@@ -4,13 +4,20 @@
 #include "ktimer.h"         /* our shared header                    */
 #include <linux/slab.h>     /* kmalloc, kfree                       */
 
+/*Open function for ldisc*/
+static int ktimer_ldisc_open(struct tty_struct *tty);
+/*Close function for ldisc*/
+static void ktimer_ldisc_close(struct tty_struct *tty);
+/*Receive buffer function for ldisc*/
+static void ktimer_ldisc_receive_buf(struct tty_struct *tty, const unsigned char *cp, const char *fp, int count);
+
 static struct tty_ldisc_ops ktimer_ldisc_ops = {
     .owner       = THIS_MODULE,
     .num         = N_DEVELOPMENT,   /* ldisc ID number = 29 */
     .name        = "ktimer",
-    .open        = NULL,            /* fill in later */
-    .close       = NULL,            /* fill in later */
-    .receive_buf = NULL,            /* fill in later */
+    .open        = ktimer_ldisc_open,           
+    .close       = ktimer_ldisc_close,            
+    .receive_buf = ktimer_ldisc_receive_buf,            
 };
 
 /*Structure to store data for each tty*/
@@ -63,4 +70,29 @@ static void ktimer_ldisc_close(struct tty_struct *tty) {
     kfree(priv);
 }
 
+static void ktimer_ldisc_receive_buf(struct tty_struct *tty, const unsigned char *cp, const char *fp, int count) {
+    struct ktimer_ldisc_data *priv = tty->disc_data;
+    if (!priv) return;
+
+    // Is this a new frame?
+    if (!priv->frame_in_progress) {
+        // CAPTURE TIMESTAMP HERE!
+        priv->current_frame.timestamp_ns = ktime_get_real();
+        priv->frame_in_progress = true;
+        priv->current_frame.len = 0;
+    }
+
+    /*Checking if the frame is complete (preventing overflow)*/
+    int space_available = MODBUS_MAX_FRAME - priv->current_frame.len;
+    if(count >space_available)
+    {
+        count = space_available;
+    }
+    /*Copying the data to the current frame*/
+    unsigned char *current_data_ptr_loc = priv->current_frame.data + priv->current_frame.len;
+    memcpy(current_data_ptr_loc,cp,count);
+
+    /*Updating the current used part of the frame*/
+    priv->current_frame.len += count;
+}
 
