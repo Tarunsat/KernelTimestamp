@@ -36,6 +36,7 @@ struct ktimer_ldisc_data
     struct ktimer_record current_frame;
     bool frame_in_progress;
     struct hrtimer interval_timer;
+    unsigned int baudrate;
 };
 
 /*Made to register the ldisc*/
@@ -69,9 +70,9 @@ static int ktimer_ldisc_open(struct tty_struct *tty)
     }
 
     priv->frame_in_progress = false; /*Initializing the frame_in_progress flag*/
+    priv->baudrate = tty_get_baud_rate(tty);
     tty->disc_data = priv; /* Storing the pointer to the private data in the tty structure*/
-    unsigned int baudrate = tty_get_baud_rate(tty);
-    start_interval_timer(&priv->interval_timer,baudrate);
+    init_interval_timer(&priv->interval_timer);
     pr_info("ktimer ldisc opened");
     return 0;
 }
@@ -107,25 +108,31 @@ static void ktimer_ldisc_receive_buf(struct tty_struct *tty, const unsigned char
 
     /*Updating the current used part of the frame*/
     priv->current_frame.len += count;
+
+    start_interval_timer(&priv->interval_timer,priv->baudrate);
 }
 
 static enum hrtimer_restart interval_timer_callback(struct hrtimer *timer)
 {
     pr_info("Interval timer exhausted!\n");
+    
     return HRTIMER_NORESTART;
 }
-
-static void start_interval_timer(struct hrtimer *timer,unsigned int baudrate)
+static void init_interval_timer(struct hrtimer *timer)
 {
     hrtimer_init(timer,CLOCK_MONOTONIC,HRTIMER_MODE_REL);
     timer->function = &interval_timer_callback;
-
+}
+static void start_interval_timer(struct hrtimer *timer,unsigned int baudrate)
+{
+    if(!baudrate)
+    {
+        pr_err("Baudrate is zero, cannot start interval timer\n");
+        return;
+    }
     u64 interval_ns = 35ULL * 1000000000ULL / baudrate;
     ktime_t interval = ktime_set(0,interval_ns);
     hrtimer_start(timer,interval,HRTIMER_MODE_REL);
-
-    pr_info("Interval timer started with interval %llu ns",interval_ns);
-    
 }
 
 void stop_interval_timer(struct hrtimer *timer)
