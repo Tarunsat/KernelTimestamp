@@ -3,6 +3,9 @@
 #include <linux/kernel.h>   /* pr_info, pr_err                      */
 #include "ktimer.h"         /* our shared header                    */
 #include <linux/slab.h>     /* kmalloc, kfree                       */
+#include <linux/hrtimer.h>  /* HRT timer                       */
+#include <linux/ktime.h>    /* ktime_get_real                       */
+
 
 /*Open function for ldisc*/
 static int ktimer_ldisc_open(struct tty_struct *tty);
@@ -10,6 +13,13 @@ static int ktimer_ldisc_open(struct tty_struct *tty);
 static void ktimer_ldisc_close(struct tty_struct *tty);
 /*Receive buffer function for ldisc*/
 static void ktimer_ldisc_receive_buf(struct tty_struct *tty, const unsigned char *cp, const char *fp, int count);
+/*Callback function for the interval timer*/
+static enum hrtimer_restart interval_timer_callback(struct hrtimer *timer);
+/*Function to start the interval timer*/
+static void start_interval_timer(struct hrtimer *timer,unsigned int baudrate);
+/*Function to stop the interval timer*/
+void stop_interval_timer(struct hrtimer *timer);
+
 
 static struct tty_ldisc_ops ktimer_ldisc_ops = {
     .owner       = THIS_MODULE,
@@ -25,6 +35,7 @@ struct ktimer_ldisc_data
 {
     struct ktimer_record current_frame;
     bool frame_in_progress;
+    struct hrtimer interval_timer;
 };
 
 /*Made to register the ldisc*/
@@ -59,7 +70,8 @@ static int ktimer_ldisc_open(struct tty_struct *tty)
 
     priv->frame_in_progress = false; /*Initializing the frame_in_progress flag*/
     tty->disc_data = priv; /* Storing the pointer to the private data in the tty structure*/
-
+    unsigned int baudrate = tty_get_baud_rate(tty);
+    start_interval_timer(&priv->interval_timer,baudrate);
     pr_info("ktimer ldisc opened");
     return 0;
 }
@@ -67,6 +79,7 @@ static int ktimer_ldisc_open(struct tty_struct *tty)
 
 static void ktimer_ldisc_close(struct tty_struct *tty) {
     struct ktimer_ldisc_data *priv = tty->disc_data;
+    stop_interval_timer(&priv->interval_timer);
     kfree(priv);
 }
 
@@ -96,3 +109,27 @@ static void ktimer_ldisc_receive_buf(struct tty_struct *tty, const unsigned char
     priv->current_frame.len += count;
 }
 
+static enum hrtimer_restart interval_timer_callback(struct hrtimer *timer)
+{
+    pr_info("Interval timer exhausted!\n");
+    return HRTIMER_NORESTART;
+}
+
+static void start_interval_timer(struct hrtimer *timer,unsigned int baudrate)
+{
+    hrtimer_init(timer,CLOCK_MONOTONIC,HRTIMER_MODE_REL);
+    timer->function = &interval_timer_callback;
+
+    u64 interval_ns = 35ULL * 1000000000ULL / baudrate;
+    ktime_t interval = ktime_set(0,interval_ns);
+    hrtimer_start(timer,interval,HRTIMER_MODE_REL);
+
+    pr_info("Interval timer started with interval %llu ns",interval_ns);
+    
+}
+
+void stop_interval_timer(struct hrtimer *timer)
+{
+    hrtimer_cancel(timer);
+    pr_info("Interval timer cancelled");
+}
