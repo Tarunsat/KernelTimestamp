@@ -1,18 +1,18 @@
 #include <linux/module.h>   /* THIS_MODULE                          */
 #include <linux/tty.h>      /* tty_struct, tty_ldisc_ops, N_DEVELOPMENT */
 #include <linux/kernel.h>   /* pr_info, pr_err                      */
-#include "ktimer.h"         /* our shared header                    */
+#include "modbus_ts.h"         /* our shared header                    */
 #include <linux/slab.h>     /* kmalloc, kfree                       */
 #include <linux/hrtimer.h>  /* HRT timer                       */
 #include <linux/ktime.h>    /* ktime_get_real                       */
 #include <linux/kfifo.h>    /* kfifo_alloc, kfifo_put, kfifo_get    */
 
 /*Open function for ldisc*/
-static int ktimer_ldisc_open(struct tty_struct *tty);
+static int modbus_ts_ldisc_open(struct tty_struct *tty);
 /*Close function for ldisc*/
-static void ktimer_ldisc_close(struct tty_struct *tty);
+static void modbus_ts_ldisc_close(struct tty_struct *tty);
 /*Receive buffer function for ldisc*/
-static void ktimer_ldisc_receive_buf(struct tty_struct *tty, const unsigned char *cp, const char *fp, int count);
+static void modbus_ts_ldisc_receive_buf(struct tty_struct *tty, const unsigned char *cp, const char *fp, int count);
 /*Callback function for the interval timer*/
 static enum hrtimer_restart interval_timer_callback(struct hrtimer *timer);
 /*Function to start the interval timer*/
@@ -21,19 +21,19 @@ static void start_interval_timer(struct hrtimer *timer,unsigned int baudrate);
 void stop_interval_timer(struct hrtimer *timer);
 
 
-static struct tty_ldisc_ops ktimer_ldisc_ops = {
+static struct tty_ldisc_ops modbus_ts_ldisc_ops = {
     .owner       = THIS_MODULE,
     .num         = N_DEVELOPMENT,   /* ldisc ID number = 29 */
-    .name        = "ktimer",
-    .open        = ktimer_ldisc_open,           
-    .close       = ktimer_ldisc_close,            
-    .receive_buf = ktimer_ldisc_receive_buf,            
+    .name        = "Modbus_timestamp",
+    .open        = modbus_ts_ldisc_open,           
+    .close       = modbus_ts_ldisc_close,            
+    .receive_buf = modbus_ts_ldisc_receive_buf,            
 };
 
 /*Structure to store data for each tty*/
-struct ktimer_ldisc_data
+struct modbus_ts_ldisc_data
 {
-    struct ktimer_record current_frame;
+    struct modbus_ts_record current_frame;
     bool frame_in_progress;
     struct hrtimer interval_timer;
     unsigned int baudrate;
@@ -41,28 +41,28 @@ struct ktimer_ldisc_data
 };
 
 /*Made to register the ldisc*/
-int ktimer_timestamp_init(void)
+int modbus_ts_timestamp_init(void)
 {
-    int ret = tty_register_ldisc(&ktimer_ldisc_ops);
+    int ret = tty_register_ldisc(&modbus_ts_ldisc_ops);
     if(ret)
     {
         pr_err("Failed to register ldisc");
         return ret;
     }
-    pr_info("ktimer ldisc registered");
+    pr_info("Modbus_timestamp ldisc registered");
     return 0;
 }
 
 /*Made to unregister the ldisc*/
-void ktimer_timestamp_exit(void)
+void modbus_ts_timestamp_exit(void)
 {
-    tty_unregister_ldisc(&ktimer_ldisc_ops);
-    pr_info("ktimer ldisc unregistered");
+    tty_unregister_ldisc(&modbus_ts_ldisc_ops);
+    pr_info("Modbus_timestamp ldisc unregistered");
 }
 
-static int ktimer_ldisc_open(struct tty_struct *tty)
+static int modbus_ts_ldisc_open(struct tty_struct *tty)
 {
-    struct ktimer_ldisc_data *priv;
+    struct modbus_ts_ldisc_data *priv;
     priv = kzalloc(sizeof(*priv),GFP_KERNEL); /*We are deferencing the pointer here(hence allocating memory properly)*/
     if(!priv)
     {
@@ -80,19 +80,19 @@ static int ktimer_ldisc_open(struct tty_struct *tty)
     priv->baudrate = tty_get_baud_rate(tty);
     tty->disc_data = priv; /* Storing the pointer to the private data in the tty structure*/
     init_interval_timer(&priv->interval_timer);
-    pr_info("ktimer ldisc opened");
+    pr_info("Modbus_timestamp ldisc opened");
     return 0;
 }
 
 
-static void ktimer_ldisc_close(struct tty_struct *tty) {
-    struct ktimer_ldisc_data *priv = tty->disc_data;
+static void modbus_ts_ldisc_close(struct tty_struct *tty) {
+    struct modbus_ts_ldisc_data *priv = tty->disc_data;
     stop_interval_timer(&priv->interval_timer);
     kfree(priv);
 }
 
-static void ktimer_ldisc_receive_buf(struct tty_struct *tty, const unsigned char *cp, const char *fp, int count) {
-    struct ktimer_ldisc_data *priv = tty->disc_data;
+static void modbus_ts_ldisc_receive_buf(struct tty_struct *tty, const unsigned char *cp, const char *fp, int count) {
+    struct modbus_ts_ldisc_data *priv = tty->disc_data;
     if (!priv) return;
 
     // Is this a new frame?
@@ -122,8 +122,8 @@ static void ktimer_ldisc_receive_buf(struct tty_struct *tty, const unsigned char
 static enum hrtimer_restart interval_timer_callback(struct hrtimer *timer)
 {
     pr_info("Interval timer exhausted!\n");
-    struct ktimer_ldisc_data *priv = container_of(timer, struct ktimer_ldisc_data, interval_timer);
-    kfifo_in(priv->data_kfifo,&priv->current_frame,sizeof(struct ktimer_record));
+    struct modbus_ts_ldisc_data *priv = container_of(timer, struct modbus_ts_ldisc_data, interval_timer);
+    kfifo_in(&priv->data_kfifo,&priv->current_frame,sizeof(struct modbus_ts_record));
     priv->frame_in_progress = false;
     return HRTIMER_NORESTART;
 }

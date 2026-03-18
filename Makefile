@@ -6,11 +6,11 @@
 #  4. clean target had missing M= argument (kbuild needs it to find the module source)
 
 # Tell kbuild we are building a loadable module named ktimer.ko
-obj-m += ktimer.o
+obj-m += Modbus_timestamp.o
 
-# ktimer.ko is built from TWO object files linked together.
+# Modbus_timestamp.ko is built from TWO object files linked together.
 # The kernel build system compiles each .c to a .o, then links them.
-ktimer-y := user_iface.o timestamp.o
+Modbus_timestamp-y := user_iface.o timestamp.o
 
 # KDIR: path to the running kernel's build tree.
 # $(shell uname -r) expands to e.g. "6.8.0-40-generic"
