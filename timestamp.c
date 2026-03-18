@@ -5,7 +5,7 @@
 #include <linux/slab.h>     /* kmalloc, kfree                       */
 #include <linux/hrtimer.h>  /* HRT timer                       */
 #include <linux/ktime.h>    /* ktime_get_real                       */
-
+#include <linux/kfifo.h>    /* kfifo_alloc, kfifo_put, kfifo_get    */
 
 /*Open function for ldisc*/
 static int ktimer_ldisc_open(struct tty_struct *tty);
@@ -37,6 +37,7 @@ struct ktimer_ldisc_data
     bool frame_in_progress;
     struct hrtimer interval_timer;
     unsigned int baudrate;
+    struct kfifo data_kfifo;
 };
 
 /*Made to register the ldisc*/
@@ -68,7 +69,13 @@ static int ktimer_ldisc_open(struct tty_struct *tty)
         pr_err("Failed to allocate memory for ldisc data");
         return -ENOMEM;
     }
-
+    int ret = kfifo_alloc(&priv->data_kfifo,KIFO_SIZE,GFP_KERNEL);
+    if(ret)
+    {
+        pr_err("Failed to allocate memory for kfifo");
+        kfree(priv);
+        return ret;
+    }
     priv->frame_in_progress = false; /*Initializing the frame_in_progress flag*/
     priv->baudrate = tty_get_baud_rate(tty);
     tty->disc_data = priv; /* Storing the pointer to the private data in the tty structure*/
@@ -115,7 +122,9 @@ static void ktimer_ldisc_receive_buf(struct tty_struct *tty, const unsigned char
 static enum hrtimer_restart interval_timer_callback(struct hrtimer *timer)
 {
     pr_info("Interval timer exhausted!\n");
-    
+    struct ktimer_ldisc_data *priv = container_of(timer, struct ktimer_ldisc_data, interval_timer);
+    kfifo_in(priv->data_kfifo,&priv->current_frame,sizeof(struct ktimer_record));
+    priv->frame_in_progress = false;
     return HRTIMER_NORESTART;
 }
 static void init_interval_timer(struct hrtimer *timer)

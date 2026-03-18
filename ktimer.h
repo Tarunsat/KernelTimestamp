@@ -6,7 +6,7 @@
 #include <linux/types.h> // gives you u8, u16, ktime_t etc. (kernel type aliases)
  
 #define MODBUS_MAX_FRAME 256
-
+#define KIFO_SIZE 1024
 
 struct ktimer_record
 {
