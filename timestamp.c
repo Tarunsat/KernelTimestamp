@@ -38,6 +38,7 @@ struct modbus_ts_ldisc_data
     struct hrtimer interval_timer;
     unsigned int baudrate;
     struct kfifo data_kfifo;
+    struct kfifo data_size_kfifo;
 };
 
 /*Made to register the ldisc*/
@@ -76,6 +77,14 @@ static int modbus_ts_ldisc_open(struct tty_struct *tty)
         kfree(priv);
         return ret;
     }
+    ret = kfifo_alloc(&priv->data_size_kfifo,KIFO_SIZE,GFP_KERNEL);
+    if(ret)
+    {
+        pr_err("Failed to allocate memory for kfifo");
+        kfree(priv);
+        return ret;
+    }
+
     priv->frame_in_progress = false; /*Initializing the frame_in_progress flag*/
     priv->baudrate = tty_get_baud_rate(tty);
     tty->disc_data = priv; /* Storing the pointer to the private data in the tty structure*/
@@ -124,6 +133,7 @@ static enum hrtimer_restart interval_timer_callback(struct hrtimer *timer)
     pr_info("Interval timer exhausted!\n");
     struct modbus_ts_ldisc_data *priv = container_of(timer, struct modbus_ts_ldisc_data, interval_timer);
     kfifo_in(&priv->data_kfifo,&priv->current_frame,sizeof(struct modbus_ts_record));
+    kfifo_in(&priv->data_size_kfifo,&priv->current_frame.len,sizeof(u16));
     priv->frame_in_progress = false;
     return HRTIMER_NORESTART;
 }
