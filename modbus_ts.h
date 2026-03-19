@@ -7,7 +7,7 @@
 #include <linux/kfifo.h>    /* kfifo_alloc, kfifo_put, kfifo_get    */
 #include <linux/hrtimer.h>  /* HRT timer                       */
 #define MODBUS_MAX_FRAME 256
-#define KIFO_SIZE 1024
+#define KFIFO_SIZE 1024
 
 /*Structure to store data for each packet*/
 struct modbus_ts_record
@@ -25,8 +25,8 @@ struct modbus_ts_ldisc_data
     bool frame_in_progress;
     struct hrtimer interval_timer;
     unsigned int baudrate;
-    struct kfifo data_kfifo;
-    struct kfifo data_size_kfifo;
+    DECLARE_KFIFO(data_kfifo, struct modbus_ts_record, KFIFO_SIZE);
+	DECLARE_KFIFO(data_size_kfifo, u16, KFIFO_SIZE);
 };
 
 /*Made to register the ldisc*/

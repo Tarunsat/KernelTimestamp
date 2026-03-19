@@ -58,20 +58,9 @@ static int modbus_ts_ldisc_open(struct tty_struct *tty)
         pr_err("Failed to allocate memory for ldisc data");
         return -ENOMEM;
     }
-    int ret = kfifo_alloc(&priv->data_kfifo,KIFO_SIZE,GFP_KERNEL);
-    if(ret)
-    {
-        pr_err("Failed to allocate memory for kfifo");
-        kfree(priv);
-        return ret;
-    }
-    ret = kfifo_alloc(&priv->data_size_kfifo,KIFO_SIZE,GFP_KERNEL);
-    if(ret)
-    {
-        pr_err("Failed to allocate memory for kfifo");
-        kfree(priv);
-        return ret;
-    }
+    
+    INIT_KFIFO(priv->data_kfifo);
+    INIT_KFIFO(priv->data_size_kfifo);
 
     priv->frame_in_progress = false; /*Initializing the frame_in_progress flag*/
     priv->baudrate = tty_get_baud_rate(tty);
