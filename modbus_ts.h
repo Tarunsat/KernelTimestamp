@@ -4,16 +4,29 @@
 
 #include <linux/ktime.h> // defines ktime_t specifically (the timestamp type)		 
 #include <linux/types.h> // gives you u8, u16, ktime_t etc. (kernel type aliases)
- 
+#include <linux/kfifo.h>    /* kfifo_alloc, kfifo_put, kfifo_get    */
+#include <linux/hrtimer.h>  /* HRT timer                       */
 #define MODBUS_MAX_FRAME 256
 #define KIFO_SIZE 1024
 
+/*Structure to store data for each packet*/
 struct modbus_ts_record
 {
 	ktime_t timestamp_ns; // timestamp of the packet
 	u8 data[MODBUS_MAX_FRAME]; // modbus packet
 	u16 len; // length of the packet
 	
+};
+
+/*Structure to store data for each ldisc instance*/
+struct modbus_ts_ldisc_data
+{
+    struct modbus_ts_record current_frame;
+    bool frame_in_progress;
+    struct hrtimer interval_timer;
+    unsigned int baudrate;
+    struct kfifo data_kfifo;
+    struct kfifo data_size_kfifo;
 };
 
 /*Made to register the ldisc*/

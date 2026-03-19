@@ -3,9 +3,8 @@
 #include <linux/kernel.h>   /* pr_info, pr_err                      */
 #include "modbus_ts.h"         /* our shared header                    */
 #include <linux/slab.h>     /* kmalloc, kfree                       */
-#include <linux/hrtimer.h>  /* HRT timer                       */
 #include <linux/ktime.h>    /* ktime_get_real                       */
-#include <linux/kfifo.h>    /* kfifo_alloc, kfifo_put, kfifo_get    */
+
 
 /*Open function for ldisc*/
 static int modbus_ts_ldisc_open(struct tty_struct *tty);
@@ -28,17 +27,6 @@ static struct tty_ldisc_ops modbus_ts_ldisc_ops = {
     .open        = modbus_ts_ldisc_open,           
     .close       = modbus_ts_ldisc_close,            
     .receive_buf = modbus_ts_ldisc_receive_buf,            
-};
-
-/*Structure to store data for each tty*/
-struct modbus_ts_ldisc_data
-{
-    struct modbus_ts_record current_frame;
-    bool frame_in_progress;
-    struct hrtimer interval_timer;
-    unsigned int baudrate;
-    struct kfifo data_kfifo;
-    struct kfifo data_size_kfifo;
 };
 
 /*Made to register the ldisc*/
