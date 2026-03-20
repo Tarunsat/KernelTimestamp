@@ -26,7 +26,6 @@ struct modbus_ts_ldisc_data
     struct hrtimer interval_timer;
     unsigned int baudrate;
     DECLARE_KFIFO(data_kfifo, struct modbus_ts_record, KFIFO_SIZE);
-	DECLARE_KFIFO(data_size_kfifo, u16, KFIFO_SIZE);
 };
 
 /*Made to register the ldisc*/
@@ -34,6 +33,8 @@ int modbus_ts_timestamp_init(void);
 
 /*Made to unregister the ldisc*/
 void modbus_ts_timestamp_exit(void);
+
+extern struct modbus_ts_ldisc_data *g_priv;
 
 
 #endif

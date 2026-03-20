@@ -5,7 +5,9 @@
 #include <linux/slab.h>     /* kmalloc, kfree                       */
 #include <linux/ktime.h>    /* ktime_get_real                       */
 
-
+/*-------------------------------------------------------------------------------------*/
+/*Ldisc function prototypes*/
+/*-------------------------------------------------------------------------------------*/
 /*Open function for ldisc*/
 static int modbus_ts_ldisc_open(struct tty_struct *tty);
 /*Close function for ldisc*/
@@ -18,6 +20,13 @@ static enum hrtimer_restart interval_timer_callback(struct hrtimer *timer);
 static void start_interval_timer(struct hrtimer *timer,unsigned int baudrate);
 /*Function to stop the interval timer*/
 void stop_interval_timer(struct hrtimer *timer);
+/*Function to initialize the interval timer*/
+static void init_interval_timer(struct hrtimer *timer);
+
+/*-------------------------------------------------------------------------------------*/
+/*GLobal variable initialization*/
+/*-------------------------------------------------------------------------------------*/
+struct modbus_ts_ldisc_data *g_priv = NULL;
 
 
 static struct tty_ldisc_ops modbus_ts_ldisc_ops = {
@@ -60,11 +69,11 @@ static int modbus_ts_ldisc_open(struct tty_struct *tty)
     }
     
     INIT_KFIFO(priv->data_kfifo);
-    INIT_KFIFO(priv->data_size_kfifo);
 
     priv->frame_in_progress = false; /*Initializing the frame_in_progress flag*/
     priv->baudrate = tty_get_baud_rate(tty);
     tty->disc_data = priv; /* Storing the pointer to the private data in the tty structure*/
+    g_priv = priv;
     init_interval_timer(&priv->interval_timer);
     pr_info("Modbus_timestamp ldisc opened");
     return 0;
@@ -74,6 +83,7 @@ static int modbus_ts_ldisc_open(struct tty_struct *tty)
 static void modbus_ts_ldisc_close(struct tty_struct *tty) {
     struct modbus_ts_ldisc_data *priv = tty->disc_data;
     stop_interval_timer(&priv->interval_timer);
+    g_priv = NULL;
     kfree(priv);
 }
 
@@ -109,8 +119,7 @@ static enum hrtimer_restart interval_timer_callback(struct hrtimer *timer)
 {
     pr_info("Interval timer exhausted!\n");
     struct modbus_ts_ldisc_data *priv = container_of(timer, struct modbus_ts_ldisc_data, interval_timer);
-    kfifo_in(&priv->data_kfifo,&priv->current_frame,sizeof(struct modbus_ts_record));
-    kfifo_in(&priv->data_size_kfifo,&priv->current_frame.len,sizeof(u16));
+    kfifo_in(&priv->data_kfifo,&priv->current_frame,1);/*Adding 1 frame at a time to kfifo*/
     priv->frame_in_progress = false;
     return HRTIMER_NORESTART;
 }

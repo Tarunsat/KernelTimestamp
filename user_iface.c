@@ -40,7 +40,31 @@ static int modbus_ts_release(struct inode *inode, struct file *file)
 static ssize_t modbus_ts_read(struct file *file, char __user *buf, size_t count, loff_t *ppos)
 {
     pr_info("Modbus_ts_read\n");
-    return -ENOSYS;
+    struct modbus_ts_record record;
+    unsigned int copied;
+
+    if(!g_priv)
+    {
+        pr_err("No data available\n");
+        return -EAGAIN;
+    }
+    if(count < sizeof(struct modbus_ts_record))
+    {
+        pr_err("Not enough space in buffer\n");
+        return -ENOSPC;
+    }
+    copied = kfifo_out(&g_priv->data_kfifo,&record,1);/*Taking 1 frame at a time from kfifo*/
+    if(!copied)
+    {
+        pr_err("No data available");
+        return 0;
+    }
+    if(copy_to_user(buf,&record,sizeof(record)))
+    {
+        pr_err("Failed to copy data to user space");
+        return -EFAULT;
+    }
+    return sizeof(struct modbus_ts_record);
 }
 
 /* Defining and initializing the fops file operation structure*/
