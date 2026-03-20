@@ -13,7 +13,7 @@ static int modbus_ts_ldisc_open(struct tty_struct *tty);
 /*Close function for ldisc*/
 static void modbus_ts_ldisc_close(struct tty_struct *tty);
 /*Receive buffer function for ldisc*/
-static void modbus_ts_ldisc_receive_buf(struct tty_struct *tty, const unsigned char *cp, const char *fp, int count);
+static void modbus_ts_ldisc_receive_buf(struct tty_struct *tty, const u8 *cp, const u8 *fp, size_t count);
 /*Callback function for the interval timer*/
 static enum hrtimer_restart interval_timer_callback(struct hrtimer *timer);
 /*Function to start the interval timer*/
@@ -87,7 +87,7 @@ static void modbus_ts_ldisc_close(struct tty_struct *tty) {
     kfree(priv);
 }
 
-static void modbus_ts_ldisc_receive_buf(struct tty_struct *tty, const unsigned char *cp, const char *fp, int count) {
+static void modbus_ts_ldisc_receive_buf(struct tty_struct *tty, const u8 *cp, const u8 *fp, size_t count) {
     struct modbus_ts_ldisc_data *priv = tty->disc_data;
     if (!priv) return;
 

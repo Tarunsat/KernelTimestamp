@@ -102,7 +102,7 @@ static int __init modbus_ts_init(void)
     }
 
     /*Create class in sysfs (/sys/class/Modbus_ts_class)*/
-    modbus_ts_class = class_create(THIS_MODULE,CLASS_NAME);
+    modbus_ts_class = class_create(CLASS_NAME);
     if(IS_ERR(modbus_ts_class))
     {
         pr_err("Failed to create class\n");
