@@ -20,6 +20,8 @@ static enum hrtimer_restart interval_timer_callback(struct hrtimer *timer);
 static void start_interval_timer(struct hrtimer *timer,unsigned int baudrate);
 /*Function to stop the interval timer*/
 void stop_interval_timer(struct hrtimer *timer);
+/*Write passthrough — forwards userspace writes to the hardware driver*/
+static ssize_t modbus_ts_ldisc_write(struct tty_struct *tty, struct file *file, const unsigned char *buf, size_t nr);
 /*Function to initialize the interval timer*/
 static void init_interval_timer(struct hrtimer *timer);
 
@@ -33,9 +35,10 @@ static struct tty_ldisc_ops modbus_ts_ldisc_ops = {
     .owner       = THIS_MODULE,
     .num         = N_DEVELOPMENT,   /* ldisc ID number = 29 */
     .name        = "Modbus_timestamp",
-    .open        = modbus_ts_ldisc_open,           
-    .close       = modbus_ts_ldisc_close,            
-    .receive_buf = modbus_ts_ldisc_receive_buf,            
+    .open        = modbus_ts_ldisc_open,
+    .close       = modbus_ts_ldisc_close,
+    .receive_buf = modbus_ts_ldisc_receive_buf,
+    .write       = modbus_ts_ldisc_write, /* passthrough so userspace can still send */
 };
 
 /*Made to register the ldisc*/
@@ -72,6 +75,16 @@ static int modbus_ts_ldisc_open(struct tty_struct *tty)
 
     priv->frame_in_progress = false; /*Initializing the frame_in_progress flag*/
     priv->baudrate = tty_get_baud_rate(tty);
+
+    /*
+     * CRITICAL: Set receive_room so the kernel's tty_ldisc_receive_buf()
+     * does not clip incoming data to 0 bytes.
+     * When receive_buf2 is not defined, the kernel does:
+     *   count = min(count, tty->receive_room)
+     * If receive_room == 0 (the default), receive_buf() is NEVER called.
+     */
+    tty->receive_room = 65536;
+
     tty->disc_data = priv; /* Storing the pointer to the private data in the tty structure*/
     g_priv = priv;
     init_interval_timer(&priv->interval_timer);
@@ -85,6 +98,15 @@ static void modbus_ts_ldisc_close(struct tty_struct *tty) {
     stop_interval_timer(&priv->interval_timer);
     g_priv = NULL;
     kfree(priv);
+}
+
+static ssize_t modbus_ts_ldisc_write(struct tty_struct *tty, struct file *file,
+                                     const unsigned char *buf, size_t nr)
+{
+    /* We only timestamp incoming data. Outgoing writes pass straight to hardware. */
+    if (tty->ops->write)
+        return tty->ops->write(tty, buf, nr);
+    return -EIO;
 }
 
 static void modbus_ts_ldisc_receive_buf(struct tty_struct *tty, const u8 *cp, const u8 *fp, size_t count) {
@@ -135,6 +157,7 @@ static void start_interval_timer(struct hrtimer *timer,unsigned int baudrate)
         pr_err("Baudrate is zero, cannot start interval timer\n");
         return;
     }
+    /* Standard Modbus 3.5 char gap in nanoseconds */
     u64 interval_ns = 35ULL * 1000000000ULL / baudrate;
     ktime_t interval = ktime_set(0,interval_ns);
     hrtimer_start(timer,interval,HRTIMER_MODE_REL);
