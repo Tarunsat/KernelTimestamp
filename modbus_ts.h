@@ -6,6 +6,7 @@
 #include <linux/types.h> // gives you u8, u16, ktime_t etc. (kernel type aliases)
 #include <linux/kfifo.h>    /* kfifo_alloc, kfifo_put, kfifo_get    */
 #include <linux/hrtimer.h>  /* HRT timer                       */
+#include <linux/spinlock.h> /* spinlock_t, spin_lock, spin_unlock */
 #define MODBUS_MAX_FRAME 256
 #define KFIFO_SIZE 1024
 
@@ -25,6 +26,7 @@ struct modbus_ts_ldisc_data
     bool frame_in_progress;
     struct hrtimer interval_timer;
     unsigned int baudrate;
+    spinlock_t lock;
     DECLARE_KFIFO(data_kfifo, struct modbus_ts_record, KFIFO_SIZE);
 };
 

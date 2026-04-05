@@ -70,7 +70,7 @@ static int modbus_ts_ldisc_open(struct tty_struct *tty)
         pr_err("Failed to allocate memory for ldisc data");
         return -ENOMEM;
     }
-    
+    spin_lock_init(&priv->lock);
     INIT_KFIFO(priv->data_kfifo);
 
     priv->frame_in_progress = false; /*Initializing the frame_in_progress flag*/
@@ -110,8 +110,11 @@ static ssize_t modbus_ts_ldisc_write(struct tty_struct *tty, struct file *file,
 }
 
 static void modbus_ts_ldisc_receive_buf(struct tty_struct *tty, const u8 *cp, const u8 *fp, size_t count) {
+
+    unsigned long flags; // stores the snapshot of the CPU flags before disabling interrupts 
     struct modbus_ts_ldisc_data *priv = tty->disc_data;
     if (!priv) return;
+    spin_lock_irqsave(&priv->lock,flags);
 
     // Is this a new frame?
     if (!priv->frame_in_progress) {
@@ -134,6 +137,8 @@ static void modbus_ts_ldisc_receive_buf(struct tty_struct *tty, const u8 *cp, co
     /*Updating the current used part of the frame*/
     priv->current_frame.len += count;
 
+    spin_unlock_irqrestore(&priv->lock,flags); //unlocking and restoring flags to how it was before
+
     start_interval_timer(&priv->interval_timer,priv->baudrate);
 }
 
@@ -141,8 +146,10 @@ static enum hrtimer_restart interval_timer_callback(struct hrtimer *timer)
 {
     pr_info("Interval timer exhausted!\n");
     struct modbus_ts_ldisc_data *priv = container_of(timer, struct modbus_ts_ldisc_data, interval_timer);
+    spin_lock(&priv->lock);
     kfifo_in(&priv->data_kfifo,&priv->current_frame,1);/*Adding 1 frame at a time to kfifo*/
     priv->frame_in_progress = false;
+    spin_unlock(&priv->lock);
     return HRTIMER_NORESTART;
 }
 static void init_interval_timer(struct hrtimer *timer)
