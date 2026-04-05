@@ -53,6 +53,16 @@ static ssize_t modbus_ts_read(struct file *file, char __user *buf, size_t count,
         pr_err("Not enough space in buffer\n");
         return -ENOSPC;
     }
+
+    /* Block until a frame is available, unless O_NONBLOCK is set */
+    if (kfifo_is_empty(&g_priv->data_kfifo)) {
+        if (file->f_flags & O_NONBLOCK)
+            return -EAGAIN;
+        if (wait_event_interruptible(g_priv->read_wq,
+                !kfifo_is_empty(&g_priv->data_kfifo)))
+            return -ERESTARTSYS; /* interrupted by a signal */
+    }
+
     copied = kfifo_out(&g_priv->data_kfifo,&record,1);/*Taking 1 frame at a time from kfifo*/
     if(!copied)
     {

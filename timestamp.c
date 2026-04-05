@@ -71,6 +71,7 @@ static int modbus_ts_ldisc_open(struct tty_struct *tty)
         return -ENOMEM;
     }
     spin_lock_init(&priv->lock);
+    init_waitqueue_head(&priv->read_wq);
     INIT_KFIFO(priv->data_kfifo);
 
     priv->frame_in_progress = false; /*Initializing the frame_in_progress flag*/
@@ -150,6 +151,7 @@ static enum hrtimer_restart interval_timer_callback(struct hrtimer *timer)
     kfifo_in(&priv->data_kfifo,&priv->current_frame,1);/*Adding 1 frame at a time to kfifo*/
     priv->frame_in_progress = false;
     spin_unlock(&priv->lock);
+    wake_up_interruptible(&priv->read_wq); /* wake any blocked read() */
     return HRTIMER_NORESTART;
 }
 static void init_interval_timer(struct hrtimer *timer)
@@ -164,8 +166,16 @@ static void start_interval_timer(struct hrtimer *timer,unsigned int baudrate)
         pr_err("Baudrate is zero, cannot start interval timer\n");
         return;
     }
-    /* Standard Modbus 3.5 char gap in nanoseconds */
-    u64 interval_ns = 35ULL * 1000000000ULL / baudrate;
+    /*
+     * Modbus RTU inter-frame silence gap:
+     * - For baud rates >= 19200: fixed 1.75 ms per spec
+     * - For lower baud rates: 3.5 char-times = 3.5 * 11 bits = 38.5 bit-times
+     */
+    u64 interval_ns;
+    if (baudrate >= 19200)
+        interval_ns = 1750000ULL;                    /* 1.75 ms fixed */
+    else
+        interval_ns = 385ULL * 100000000ULL / baudrate; /* 3.5 * 11 bit-times */
     ktime_t interval = ktime_set(0,interval_ns);
     hrtimer_start(timer,interval,HRTIMER_MODE_REL);
 }

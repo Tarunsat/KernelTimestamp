@@ -7,6 +7,7 @@
 #include <linux/kfifo.h>    /* kfifo_alloc, kfifo_put, kfifo_get    */
 #include <linux/hrtimer.h>  /* HRT timer                       */
 #include <linux/spinlock.h> /* spinlock_t, spin_lock, spin_unlock */
+#include <linux/wait.h>     /* wait_queue_head_t, wait_event_interruptible */
 #define MODBUS_MAX_FRAME 256
 #define KFIFO_SIZE 1024
 
@@ -27,6 +28,7 @@ struct modbus_ts_ldisc_data
     struct hrtimer interval_timer;
     unsigned int baudrate;
     spinlock_t lock;
+    wait_queue_head_t read_wq;  /* userspace readers sleep here */
     DECLARE_KFIFO(data_kfifo, struct modbus_ts_record, KFIFO_SIZE);
 };
 
